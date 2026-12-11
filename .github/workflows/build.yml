@@ -31,7 +31,7 @@ jobs:
       - name: Extract Android project
         run: |
           mkdir source
-          unzip -q hozorban-v1.1.0-source.zip -d source
+          unzip -q hozorban-v1.1.3-source-workflow-fixed.zip -d source
 
       - name: Build APK
         run: gradle -p source :app:assembleDebug
