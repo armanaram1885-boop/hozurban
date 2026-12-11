@@ -4,14 +4,20 @@ name: Build Hozorban APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
 
 permissions:
   contents: read
 
+concurrency:
+  group: hozorban-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -30,35 +36,44 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android project
+      - name: Locate Android project
+        id: project
+        shell: bash
         run: |
-          mkdir -p source
-          unzip -q hozorban-v1.1.4-kotlin-fix.zip -d source
+          set -euo pipefail
 
-      - name: Verify project files
-        run: |
-          test -f source/settings.gradle.kts
-          test -f source/app/build.gradle.kts
-          test -f source/app/src/main/java/ir/hozorban/app/data/Database.kt
+          if [[ -f settings.gradle.kts && -f app/build.gradle.kts ]]; then
+            echo "project_dir=." >> "$GITHUB_OUTPUT"
+            echo "Found project in repository root."
+          else
+            archive="hozorban-v1.1.4-kotlin-fix.zip"
+
+            if [[ ! -f "$archive" ]]; then
+              echo "ERROR: ZIP file not found: $archive"
+              echo "Files in repository:"
+              ls -la
+              exit 1
+            fi
+
+            mkdir -p source
+            unzip -q "$archive" -d source
+
+            if [[ -f source/settings.gradle.kts && -f source/app/build.gradle.kts ]]; then
+              echo "project_dir=source" >> "$GITHUB_OUTPUT"
+            else
+              echo "ERROR: Gradle project files not found at ZIP root."
+              find source -maxdepth 4 -type f | head -80
+              exit 1
+            fi
+          fi
 
       - name: Build APK
-        run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain --stacktrace -p source :app:assembleDebug 2>&1 | tee build.log
-
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: hozorban-build-log
-          path: build.log
-          if-no-files-found: warn
+        run: gradle --no-daemon --stacktrace -p "${{ steps.project.outputs.project_dir }}" :app:assembleDebug
 
       - name: Upload APK
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: hozorban-debug-apk
-          path: source/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
