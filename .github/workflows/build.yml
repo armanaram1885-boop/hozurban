@@ -46,7 +46,7 @@ jobs:
             echo "project_dir=." >> "$GITHUB_OUTPUT"
             echo "Found project in repository root."
           else
-            archive="hozorban-v1.1.4-kotlin-fix.zip"
+            archive="hozorban-v1.1.4-kotlin-fix(2).zip"
 
             if [[ ! -f "$archive" ]]; then
               echo "ERROR: ZIP file not found: $archive"
